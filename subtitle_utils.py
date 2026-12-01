@@ -274,10 +274,13 @@ class SubtitleCache:
     ttl_seconds <= 0 或 max_entries <= 0 表示禁用缓存。
     """
 
+    TTL_SECONDS = 3600.0
+    MAX_ENTRIES = 64
+
     def __init__(
         self,
-        ttl_seconds: float,
-        max_entries: int,
+        ttl_seconds: float = TTL_SECONDS,
+        max_entries: int = MAX_ENTRIES,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._ttl = ttl_seconds

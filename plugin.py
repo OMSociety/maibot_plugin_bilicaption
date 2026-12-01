@@ -63,7 +63,7 @@ class PluginBaseConfig(PluginConfigBase):
     }
 
     config_version: str = Field(
-        default="1.2.0",
+        default="1.2.1",
         description="配置版本号",
         json_schema_extra=_field_extra(
             "配置版本",
@@ -189,7 +189,7 @@ class BiliCaptionPlugin(MaiBotPlugin):
 
     def __init__(self) -> None:
         super().__init__()
-        self._cache = SubtitleCache(3600, 64)
+        self._cache = SubtitleCache()
         self._login_session: QrLoginSession | None = None
 
     @property

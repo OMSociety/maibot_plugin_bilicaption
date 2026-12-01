@@ -10,6 +10,18 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-02
+
+### 变更
+
+- 字幕缓存的默认有效期与容量集中到 `SubtitleCache.TTL_SECONDS` 与 `SubtitleCache.MAX_ENTRIES`，实例化改为无参构造；实际取值仍由 `cache.ttl_seconds` 与 `cache.max_entries` 在启动时写入。
+- README 按现行规范重组：删去核心特性表与常见问题，要点并入简介、快速开始、配置项说明与工具说明；补充登录失效的处理提示。
+
+### Changed
+
+- Cache defaults now live in `SubtitleCache.TTL_SECONDS` and `SubtitleCache.MAX_ENTRIES`, and the cache is constructed without arguments; the effective values are still written from `cache.ttl_seconds` and `cache.max_entries` at startup.
+- README restructured to the current layout: the feature table and FAQ are gone, with their substance folded into the intro, quick start, option tables and tool notes; added a note on recovering from an expired login.
+
 ## [1.2.0] - 2026-11-24
 
 ### 新增
@@ -59,6 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Removed tools `bilibili_caption` and `bilibili_read`.
 - Removed config options `bilibili_cookie.sessdata`, `bilibili_cookie.bili_jct`, and `read_settings.*`.
 - Removed manifest capabilities `component.enable` and `component.disable`.
+
 ## [1.1.0] - 2026-09-14
 
 ### 新增
