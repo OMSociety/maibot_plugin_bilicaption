@@ -16,8 +16,6 @@
 
 读取 B 站视频字幕原文交给当前对话的 bot，用于理解、总结、评价或回答与视频相关的问题。输入可以是 BV 号、av 号、含 `?p=` 分 P 的完整链接、b23.tv 与 bili2233.cn 短链，或整段分享文本。
 
-> 与 AstrBot 插件 [OMSociety/astrbot_plugin_bilicaption](https://github.com/OMSociety/astrbot_plugin_bilicaption) 共用同一套字幕逻辑 · 源码基于 [SodaCodeSave/astrbot_plugin_biliread](https://github.com/SodaCodeSave/astrbot_plugin_biliread) 二次开发
-
 ---
 
 ## 快速开始
@@ -86,18 +84,10 @@ bot → bili_view(video="https://b23.tv/4bdIZBf")
 
 读取失败时返回具体原因：链接无法识别、视频不存在、没有字幕、该分 P 没有字幕、登录失效、风控、网络超时。UP 主未上传字幕且 B 站未生成 AI 字幕的视频属于“没有字幕”。
 
----
-
-## 支持与致谢
+## 支持
 
 如果这个插件对你有帮助，欢迎点亮 Star，有问题和建议请提交 [Issue](https://github.com/OMSociety/maibot_plugin_bilicaption/issues) 或 [Pull Request](https://github.com/OMSociety/maibot_plugin_bilicaption/pulls)。
 
-- [MaiBot](https://github.com/Mai-with-u/MaiBot) 开源聊天机器人框架
-- [AstrBot](https://github.com/AstrBotDevs/AstrBot) 姊妹插件所在框架
-- [SodaCodeSave/astrbot_plugin_biliread](https://github.com/SodaCodeSave/astrbot_plugin_biliread) 上游插件（AGPL-3.0）
+## 许可证与致谢
 
-## 许可证与作者
-
-本项目采用 **AGPL-3.0** 开源协议（继承上游 BiliRead）。
-
-[@OMSociety](https://github.com/OMSociety)
+本项目由 [OMSociety](https://github.com/OMSociety) 维护，采用 [AGPL-3.0](LICENSE) 许可。第三方内容按各自许可使用。详见[来源与致谢](NOTICE.md)。
