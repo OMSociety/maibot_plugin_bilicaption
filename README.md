@@ -5,7 +5,7 @@
 **B 站视频字幕读取助手** —— 扫码登录 · 多格式链接识别 · 长度保护与翻页 · 字幕缓存
 
 [![Version](https://img.shields.io/github/v/tag/OMSociety/maibot_plugin_bilicaption?label=version&color=blue)](https://github.com/OMSociety/maibot_plugin_bilicaption/releases)
-[![MaiBot](https://img.shields.io/badge/MaiBot-%E2%89%A51.4.8-green.svg)](https://github.com/Mai-with-u/MaiBot)
+[![MaiBot](https://img.shields.io/badge/MaiBot-1.5.0%E2%80%931.5.99-green.svg)](https://github.com/Mai-with-u/MaiBot)
 [![License](https://img.shields.io/badge/license-MIT--NA-orange.svg)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/OMSociety/maibot_plugin_bilicaption)](https://github.com/OMSociety/maibot_plugin_bilicaption/stargazers)
 [![Issues](https://img.shields.io/github/issues/OMSociety/maibot_plugin_bilicaption)](https://github.com/OMSociety/maibot_plugin_bilicaption/issues)
@@ -26,15 +26,11 @@ MaiBot WebUI → 插件市场 → 搜索 `bilicaption`
 
 ### 第二步：扫码登录（必需）
 
-> **提示**：B 站字幕接口需要登录态，未登录无法读取字幕（AI 字幕对匿名用户隐藏）。
-
 1. 打开 MaiBot WebUI → 插件管理 → BiliCaption → 配置页。
 2. 点击“获取登录二维码”，用 B 站 App 扫码并在手机上确认。
-3. 状态行显示“已登录”即完成。二维码约 170 秒有效，过期后重新获取。
+3. 状态显示「已登录」后，发一条视频链接让麦麦总结。登录失效时退出后重新扫码。
 
-凭据保存在插件数据目录的 `credential.json`；点击“退出登录”会删除该文件。
-
-> **提示**：读取时提示登录失效，回到配置页点击“退出登录”后重新扫码。
+登录凭据保存在插件数据目录的 `credential.json`，退出登录时删除。
 
 ---
 
@@ -46,11 +42,9 @@ MaiBot WebUI → 插件市场 → 搜索 `bilicaption`
 | `cache.ttl_seconds` | int | `3600` | 字幕缓存有效期（秒），`0` 关闭缓存 |
 | `cache.max_entries` | int | `64` | 字幕缓存最大条数，超出后淘汰最久未使用的条目 |
 
-```toml
-[plugin]
-config_version = "1.2.0"
-enabled = true
+在插件配置页调整以下选项，或修改已有配置中的对应分区：
 
+```toml
 [view]
 max_chars = 20000
 
@@ -63,16 +57,7 @@ max_entries = 64
 
 ## LLM 可调用工具
 
-插件注册 1 个 LLM 工具 `bili_view`，模型自行判断何时调用：
-
-```
-用户: 总结一下这个视频 https://b23.tv/4bdIZBf
-bot → bili_view(video="https://b23.tv/4bdIZBf")
-    [字幕] 《人工智能发展简史：从图灵到 GPT》
-    （全文 8421 字符，已完整展示）
-```
-
-### bili_view
+例如，发送「请总结这个视频的第二部分」并附上链接。`bili_view` 读取已有的人工或 AI 字幕，不转录无字幕视频。
 
 | 参数 | 类型 | 必填 | 说明 |
 |:----|:----|:----:|:-----|
@@ -80,9 +65,7 @@ bot → bili_view(video="https://b23.tv/4bdIZBf")
 | `page` | integer | 否 | 分 P 号，从 1 开始；链接已带 `p` 参数或单 P 视频无需传 |
 | `offset` | integer | 否 | 从全文第 offset 个字符起连续读取一段；结果提示字幕被省略时用于读取后续内容 |
 
-字幕不超过 `view.max_chars` 时整段返回。超过时返回开头 60% 与结尾 40%，结果中给出省略区间与建议的 `offset`；带 `offset` 调用则返回从该位置起的连续一段，并给出 `next_offset`。
-
-读取失败时返回具体原因：链接无法识别、视频不存在、没有字幕、该分 P 没有字幕、登录失效、风控、网络超时。UP 主未上传字幕且 B 站未生成 AI 字幕的视频属于“没有字幕”。
+长字幕可分段读取。想看被省略的部分，可以直接让麦麦继续读。
 
 ## 支持
 

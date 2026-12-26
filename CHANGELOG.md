@@ -10,6 +10,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-26
+
+### 变更
+
+- 插件支持 MaiBot 1.5.0–1.5.99 和 `maibot-plugin-sdk` 2.24.0–2.24.99。仍在使用 MaiBot 1.4 的用户请先升级宿主，或继续使用插件 1.2.1。
+
+### 修复
+
+- 如果 AI 字幕地址中的视频或分 P 编号不符，或当前分 P 结束 5 秒后仍有字幕，插件会重新获取字幕轨，最多重试 3 次。未通过校验的字幕不会返回或缓存。
+
+### Changed
+
+- The plugin supports MaiBot 1.5.0–1.5.99 and `maibot-plugin-sdk` 2.24.0–2.24.99. If you use MaiBot 1.4, upgrade the host first or stay on plugin version 1.2.1.
+
+### Fixed
+
+- If an AI subtitle URL identifies a different video or part, or a cue ends more than 5 seconds after the part ends, the plugin requests fresh tracks up to 3 more times. It never returns or caches a rejected track.
+
 ## [1.2.1] - 2026-12-02
 
 ### 变更
@@ -102,4 +120,3 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 依赖 `bilibili-api-python` 锁定上限版本 `<17.0.0`，避免上游大版本破坏性变更导致插件静默失效。
 - 移除不可达的 Cookie 异常分支（行为不变）。
 - 新增短链逐跳解析、裸短码门禁、分 P 参数透传/越界与异常路径回归测试（19 → 29 用例）。
-

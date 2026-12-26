@@ -12,7 +12,7 @@ pytest
 python <maibot-plugin-creator>/scripts/check_plugin.py .
 ```
 
-- 四项全绿才算通过；`pytest` 需要已安装 `maibot-sdk`，否则 `tests/test_config_i18n.py` 整模块跳过。
+- 四项全绿才算通过。按 `_manifest.json` 的 `sdk` 区间安装 `maibot-plugin-sdk`；若无法导入 `maibot_sdk`，`tests/test_config_i18n.py` 会整模块跳过。
 - 系统临时目录不可写时给 `pytest` 加 `--basetemp=<可写目录>`。
 
 ## 目录职责

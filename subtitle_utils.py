@@ -42,6 +42,7 @@ _SHORT_LINK_PATTERN = re.compile(
 
 # 短链最多跟随的重定向跳数
 MAX_REDIRECT_HOPS = 10
+_SUBTITLE_MISMATCH_RETRIES = 3
 # 首尾保留模式下，开头部分占展示额度的比例
 HEAD_RATIO = 0.6
 
@@ -410,14 +411,25 @@ async def fetch_subtitle(
         info = await v.get_info()
         title = info.get("title", "未知标题")
 
-        pages = info.get("pages") or []
-        page_count = len(pages) or 1
-        if page > page_count:
+        pages = info.get("pages") or [info]
+        if page > len(pages):
             raise SubtitleFetchError(
-                f"视频《{title}》没有第 {page} 个分 P（共 {page_count} 个分 P）。"
+                f"视频《{title}》没有第 {page} 个分 P（共 {len(pages)} 个分 P）。"
             )
-        cid = await v.get_cid(page - 1)
-        subtitle_info = await v.get_subtitle(cid)
+        part = pages[page - 1]
+        display_title = f"{title} (P{page})" if len(pages) > 1 else title
+        for _ in range(1 + _SUBTITLE_MISMATCH_RETRIES):
+            tracks = (await v.get_subtitle(part["cid"]) or {}).get("subtitles")
+            if not tracks:
+                break
+            track = pick_subtitle(tracks, language)
+            result = await _read_track(track, info.get("aid"), part, display_title)
+            if result is not None:
+                return result
+        else:
+            raise SubtitleFetchError(
+                "B 站字幕接口返回异常，获取的字幕与当前视频不匹配。"
+            )
     except SubtitleFetchError:
         raise
     except ResponseCodeException as e:
@@ -429,30 +441,40 @@ async def fetch_subtitle(
         logger.exception(f"获取视频信息失败: {bvid}")
         raise SubtitleFetchError("处理视频时发生内部错误，请稍后重试。") from e
 
-    display_title = f"{title} (P{page})" if page_count > 1 else title
+    # 登录失效时 B 站同样返回空字幕列表，需与「视频确实没有字幕」区分
+    try:
+        valid = await credential.check_valid()
+    except Exception:  # noqa: BLE001 - 校验失败按「无法确认」处理，不阻断原因提示
+        valid = True
+    if not valid:
+        raise SubtitleFetchError("B 站登录状态已失效，请在插件中重新登录。")
+    raise SubtitleFetchError(
+        f"视频《{display_title}》没有字幕（UP 主未上传，也没有 B 站 AI 字幕）。"
+    )
 
-    if not subtitle_info or not subtitle_info.get("subtitles"):
-        # 登录失效时 B 站同样返回空字幕列表，需与「视频确实没有字幕」区分
-        try:
-            valid = await credential.check_valid()
-        except Exception:  # noqa: BLE001 - 校验失败按「无法确认」处理，不阻断原因提示
-            valid = True
-        if not valid:
-            raise SubtitleFetchError("B 站登录状态已失效，请在插件中重新登录。")
-        raise SubtitleFetchError(
-            f"视频《{display_title}》没有字幕（UP 主未上传，也没有 B 站 AI 字幕）。"
-        )
 
-    target_subtitle = pick_subtitle(subtitle_info["subtitles"], language)
-
-    subtitle_url = target_subtitle.get("subtitle_url", "")
+async def _read_track(
+    track: dict, aid: int | None, part: dict, display_title: str
+) -> SubtitleResult | None:
+    """仅在 AI 字幕错配时返回 None，让调用方重新获取轨道而非重复下载同一文件。"""
+    subtitle_url = track.get("subtitle_url", "")
     if not subtitle_url:
         raise SubtitleFetchError(f"视频《{display_title}》的字幕元数据缺少下载地址。")
     if not subtitle_url.startswith("http"):
         subtitle_url = "https:" + subtitle_url
 
+    is_ai = _is_ai_subtitle(track)
+    if is_ai and aid:
+        # 仅识别 aid + cid + 32 位哈希的 AI 字幕路径；纯哈希没有归属信息。
+        match = re.fullmatch(
+            r"/bfs/ai_subtitle/prod/([0-9]{16,})[0-9a-fA-F]{32}(?:\.json)?",
+            urlparse(subtitle_url).path,
+        )
+        if match and match[1] != f"{aid}{part['cid']}":
+            return None
+
     # 日志脱敏：去除 URL 参数，防止泄露签名
-    logger.info(f"正在获取视频《{title}》字幕: {subtitle_url.split('?')[0]}")
+    logger.info(f"正在获取视频《{display_title}》字幕: {subtitle_url.split('?')[0]}")
 
     timeout = aiohttp.ClientTimeout(total=15)
     try:
@@ -465,8 +487,6 @@ async def fetch_subtitle(
                     f"下载字幕文件失败，HTTP 状态码: {resp.status}。"
                 )
             subtitle_json = await resp.json()
-    except SubtitleFetchError:
-        raise
     except aiohttp.ContentTypeError as e:
         # CDN 偶发返回非 JSON（HTML 错误页等），单列以免落入笼统的"网络请求异常"
         logger.error(f"字幕内容解析失败（非 JSON 响应）: {e.message}")
@@ -481,6 +501,14 @@ async def fetch_subtitle(
         raise SubtitleFetchError("下载字幕时网络异常或超时，请稍后重试。") from e
 
     body = subtitle_json.get("body", [])
+    duration = part.get("duration")
+    if is_ai and isinstance(duration, (int, float)) and duration > 0:
+        # 分 P 时长按秒取整，允许少量偏差；片尾无对白时字幕可以提前结束。
+        if any(
+            isinstance(t := item.get("to"), (int, float)) and t > duration + 5
+            for item in body
+        ):
+            return None
     raw_text = _clean_subtitle_text("\n".join(item.get("content", "") for item in body))
     if not raw_text:
         raise SubtitleFetchError(f"视频《{display_title}》的字幕内容为空。")

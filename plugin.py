@@ -63,7 +63,7 @@ class PluginBaseConfig(PluginConfigBase):
     }
 
     config_version: str = Field(
-        default="1.2.1",
+        default="1.4.0",
         description="配置版本号",
         json_schema_extra=_field_extra(
             "配置版本",

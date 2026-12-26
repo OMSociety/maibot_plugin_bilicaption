@@ -2,6 +2,7 @@
 
 import os
 import sys
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -131,13 +132,6 @@ class TestCache:
         now = [0.0]
         return SubtitleCache(ttl, n, clock=lambda: now[0]), now
 
-    def test_hit_and_miss(self):
-        c, _ = self._cache()
-        v = SubtitleResult("t", "x")
-        c.put("a", v)
-        assert c.get("a") is v
-        assert c.get("b") is None
-
     def test_expiry_purges(self):
         c, now = self._cache()
         c.put("a", SubtitleResult("t", "x"))
@@ -152,20 +146,15 @@ class TestCache:
         c.put("b", SubtitleResult("t", "y"))
         assert len(c) == 1
 
-    def test_lru_eviction_not_full_clear(self):
-        c, _ = self._cache(n=2)
-        for k in "abc":
-            c.put(k, SubtitleResult("t", k))
-        assert c.get("a") is None
-        assert c.get("b") and c.get("c")
-
-    def test_get_refreshes_recency(self):
-        c, _ = self._cache(n=2)
-        c.put("a", SubtitleResult("t", "a"))
+    def test_lru_eviction(self):
+        c, _ = self._cache()
+        first = SubtitleResult("t", "a")
+        c.put("a", first)
         c.put("b", SubtitleResult("t", "b"))
-        c.get("a")
+        assert c.get("a") is first
         c.put("c", SubtitleResult("t", "c"))
-        assert c.get("a") and c.get("b") is None
+        assert c.get("b") is None
+        assert c.get("a") is first and c.get("c") is not None
 
     def test_disabled(self):
         c, _ = self._cache(ttl=0)
@@ -256,6 +245,57 @@ class TestFetchErrors:
 
 
 class TestLoadSubtitle:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("prefixes", "end", "valid"),
+        [
+            (["1234567890000001"] * 4, 30, False),
+            ([""] * 4, 66, False),
+            ([""], 30, True),
+            (["1234567890000001", "1234567890000002"], 65, True),
+        ],
+    )
+    async def test_ai_subtitle_for_selected_part(
+        self, monkeypatch, prefixes, end, valid
+    ):
+        v = AsyncMock()
+        v.get_info.return_value = {
+            "aid": 12345678,
+            "pages": [
+                {"cid": 90000001, "duration": 300},
+                {"cid": 90000002, "duration": 60},
+            ],
+        }
+        base = "//aisubtitle.hdslb.com/bfs/ai_subtitle/prod/"
+        v.get_subtitle.side_effect = [
+            {
+                "subtitles": [
+                    {"lan": "ai-zh", "subtitle_url": f"{base}{p}{'7' * 32}?x=1"}
+                ]
+            }
+            for p in prefixes
+        ]
+        monkeypatch.setattr(su.video, "Video", lambda *a, **kw: v)
+        session = MagicMock()
+        session.__aenter__.return_value = session
+        response = session.get.return_value.__aenter__.return_value
+        response.status = 200
+        response.json = AsyncMock(
+            return_value={"body": [{"to": end, "content": "正文"}]}
+        )
+        monkeypatch.setattr(su.aiohttp, "ClientSession", lambda **kw: session)
+
+        cache = SubtitleCache()
+        result = su.load_subtitle("BV17x411w7KC", 2, object(), cache)
+        if valid:
+            assert (await result).text == "正文"
+        else:
+            with pytest.raises(SubtitleFetchError, match="字幕与当前视频不匹配"):
+                await result
+            assert len(cache) == 0
+        v.get_info.assert_awaited_once()
+        assert v.get_subtitle.await_count == len(prefixes)
+
     @pytest.mark.asyncio
     async def test_cache_shared_across_pages_and_forms(self, monkeypatch):
         calls = []
